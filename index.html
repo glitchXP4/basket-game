@@ -1,109 +1,238 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<title>Mini Basket Game</title>
+<meta charset="utf-8"/>
+<title>Chaos Hoops</title>
 <style>
-  body { margin: 0; background: #111; }
-  canvas { display: block; margin: auto; background: #333; }
+  body { margin:0; overflow:hidden; font-family:Arial; background:#111; }
+  canvas { display:block; margin:auto; background:linear-gradient(#6ec6ff,#e8f7ff); }
+
+  #menu {
+    position:absolute;
+    width:100%; height:100%;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:#111;
+    color:white;
+  }
+
+  button {
+    padding:12px 20px;
+    margin:10px;
+    font-size:18px;
+    cursor:pointer;
+  }
+
+  #hud {
+    position:absolute;
+    top:10px; left:10px;
+    color:white;
+    font-size:20px;
+  }
 </style>
 </head>
 <body>
 
-<canvas id="game" width="800" height="400"></canvas>
+<div id="menu">
+  <h1>🏀 Chaos Hoops</h1>
+  <p>Floppy physics basketball chaos</p>
+  <button onclick="startGame('classic')">Classic Mode</button>
+  <button onclick="startGame('lowgrav')">Low Gravity</button>
+  <button onclick="startGame('chaos')">Chaos Mode</button>
+</div>
+
+<div id="hud"></div>
+<canvas id="c"></canvas>
 
 <script>
-const c = document.getElementById("game");
+const c = document.getElementById("c");
 const ctx = c.getContext("2d");
 
-let player = { x: 120, y: 300, vx: 0, vy: 0, w: 30, h: 50 };
-let ball = { x: 400, y: 200, vx: 0, vy: 0, r: 10 };
-let hoop = { x: 700, y: 160, w: 10, h: 80 };
+c.width = 900;
+c.height = 500;
 
-let gravity = 0.5;
-let score = 0;
+let mode = "classic";
+let gravity = 0.6;
 
-document.addEventListener("keydown", e => {
-  if (e.code === "Space") {
-    player.vy = -10 - Math.random() * 5;
-    player.vx = (Math.random() - 0.5) * 10;
-  }
-});
+let scoreA = 0;
+let scoreB = 0;
 
-function resetBall() {
-  ball.x = 400;
-  ball.y = 100;
-  ball.vx = (Math.random() - 0.5) * 5;
-  ball.vy = 0;
+let running = false;
+
+// Players
+let A, B;
+let ball;
+let hoopL, hoopR;
+
+function resetObjects(){
+  A = {x:150,y:300,vx:0,vy:0,color:"black"};
+  B = {x:750,y:300,vx:0,vy:0,color:"blue"};
+
+  ball = {
+    x:450,y:100,
+    vx:(Math.random()-0.5)*6,
+    vy:-5,
+    r:10
+  };
+
+  hoopL = {x:60,y:200};
+  hoopR = {x:840,y:200};
 }
 
-function update() {
-  player.vy += gravity;
-  player.x += player.vx;
-  player.y += player.vy;
+// MODE SETTINGS
+function setMode(m){
+  mode = m;
 
-  if (player.y + player.h > c.height) {
-    player.y = c.height - player.h;
-    player.vy = 0;
-    player.vx *= 0.6;
+  if(m==="classic"){
+    gravity = 0.6;
+  }
+  if(m==="lowgrav"){
+    gravity = 0.25;
+  }
+  if(m==="chaos"){
+    gravity = Math.random()*1.2;
+  }
+}
+
+// MENU
+function startGame(m){
+  document.getElementById("menu").style.display="none";
+  running = true;
+  setMode(m);
+  resetObjects();
+  loop();
+}
+
+// CONTROLS
+document.addEventListener("keydown", e=>{
+  if(!running) return;
+
+  // Player A (WASD-ish simplified)
+  if(e.key==="w") A.vy = -10;
+  if(e.key==="a") A.vx -= 3;
+  if(e.key==="d") A.vx += 3;
+
+  // Player B (arrow keys)
+  if(e.key==="ArrowUp") B.vy = -10;
+  if(e.key==="ArrowLeft") B.vx -= 3;
+  if(e.key==="ArrowRight") B.vx += 3;
+});
+
+// PHYSICS
+function update(){
+  // random chaos tweak (very Basket Random-like feel)
+  if(mode==="chaos" && Math.random()<0.01){
+    gravity = Math.random()*1.2;
   }
 
+  for(let p of [A,B]){
+    p.vy += gravity;
+    p.x += p.vx;
+    p.y += p.vy;
+
+    p.vx *= 0.9;
+
+    if(p.y>420){
+      p.y=420;
+      p.vy*=-0.5;
+    }
+
+    if(p.x<0) p.x=0;
+    if(p.x>900) p.x=900;
+  }
+
+  // BALL
   ball.vy += gravity;
   ball.x += ball.vx;
   ball.y += ball.vy;
 
-  if (ball.y + ball.r > c.height) {
-    ball.y = c.height - ball.r;
-    ball.vy *= -0.7;
+  ball.vx *= 0.99;
+
+  if(ball.x<0 || ball.x>900) ball.vx*=-1;
+
+  if(ball.y>490){
+    ball.y=490;
+    ball.vy*=-0.6;
   }
 
-  if (
-    player.x < ball.x + ball.r &&
-    player.x + player.w > ball.x - ball.r &&
-    player.y < ball.y + ball.r &&
-    player.y + player.h > ball.y - ball.r
-  ) {
-    ball.vx = (ball.x - player.x) * 0.2 + (Math.random() - 0.5) * 6;
-    ball.vy = -8 - Math.random() * 4;
+  // collision (simple floppy bump)
+  for(let p of [A,B]){
+    if(Math.abs(ball.x-p.x)<25 && Math.abs(ball.y-p.y)<60){
+      ball.vy = -8 - Math.random()*4;
+      ball.vx += (ball.x-p.x)*0.1;
+    }
   }
 
-  if (
-    ball.x > hoop.x &&
-    ball.x < hoop.x + hoop.w &&
-    ball.y > hoop.y &&
-    ball.y < hoop.y + hoop.h
-  ) {
-    score++;
-    resetBall();
+  // SCORING
+  if(ball.x<70 && ball.y<260){
+    scoreB++;
+    resetRound();
   }
+  if(ball.x>830 && ball.y<260){
+    scoreA++;
+    resetRound();
+  }
+
+  document.getElementById("hud").innerText =
+    `A ${scoreA} - ${scoreB} B | Mode: ${mode}`;
 }
 
-function draw() {
-  ctx.clearRect(0, 0, c.width, c.height);
+// RESET ROUND
+function resetRound(){
+  gravity = (mode==="classic") ? 0.6 :
+            (mode==="lowgrav") ? 0.25 :
+            Math.random()*1.2;
 
-  ctx.fillStyle = "cyan";
-  ctx.fillRect(player.x, player.y, player.w, player.h);
+  A.x=150; A.y=300; A.vx=0; A.vy=0;
+  B.x=750; B.y=300; B.vx=0; B.vy=0;
 
+  ball.x=450; ball.y=120;
+  ball.vx=(Math.random()-0.5)*8;
+  ball.vy=-5;
+}
+
+// DRAW
+function draw(){
+  ctx.clearRect(0,0,c.width,c.height);
+
+  // ground
+  ctx.fillStyle="#333";
+  ctx.fillRect(0,420,900,80);
+
+  // hoops
+  ctx.fillStyle="red";
+  ctx.fillRect(hoopL.x,hoopL.y,10,100);
+  ctx.fillRect(hoopR.x,hoopR.y,10,100);
+
+  // players (floppy stick style)
+  function drawP(p){
+    ctx.strokeStyle=p.color;
+    ctx.lineWidth=6;
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y);
+    ctx.lineTo(p.x,p.y-50);
+    ctx.stroke();
+  }
+
+  drawP(A);
+  drawP(B);
+
+  // ball
+  ctx.fillStyle="orange";
   ctx.beginPath();
-  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-  ctx.fillStyle = "orange";
+  ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
   ctx.fill();
-
-  ctx.fillStyle = "red";
-  ctx.fillRect(hoop.x, hoop.y, hoop.w, hoop.h);
-
-  ctx.fillStyle = "white";
-  ctx.font = "16px sans-serif";
-  ctx.fillText("Score: " + score, 10, 20);
 }
 
-function loop() {
+// LOOP
+function loop(){
+  if(!running) return;
   update();
   draw();
   requestAnimationFrame(loop);
 }
-
-loop();
 </script>
 
 </body>
