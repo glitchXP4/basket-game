@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mini Basket Game</title>
+<style>
+  body { margin: 0; background: #111; }
+  canvas { display: block; margin: auto; background: #333; }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="800" height="400"></canvas>
+
+<script>
+const c = document.getElementById("game");
+const ctx = c.getContext("2d");
+
+let player = { x: 120, y: 300, vx: 0, vy: 0, w: 30, h: 50 };
+let ball = { x: 400, y: 200, vx: 0, vy: 0, r: 10 };
+let hoop = { x: 700, y: 160, w: 10, h: 80 };
+
+let gravity = 0.5;
+let score = 0;
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space") {
+    player.vy = -10 - Math.random() * 5;
+    player.vx = (Math.random() - 0.5) * 10;
+  }
+});
+
+function resetBall() {
+  ball.x = 400;
+  ball.y = 100;
+  ball.vx = (Math.random() - 0.5) * 5;
+  ball.vy = 0;
+}
+
+function update() {
+  player.vy += gravity;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  if (player.y + player.h > c.height) {
+    player.y = c.height - player.h;
+    player.vy = 0;
+    player.vx *= 0.6;
+  }
+
+  ball.vy += gravity;
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  if (ball.y + ball.r > c.height) {
+    ball.y = c.height - ball.r;
+    ball.vy *= -0.7;
+  }
+
+  if (
+    player.x < ball.x + ball.r &&
+    player.x + player.w > ball.x - ball.r &&
+    player.y < ball.y + ball.r &&
+    player.y + player.h > ball.y - ball.r
+  ) {
+    ball.vx = (ball.x - player.x) * 0.2 + (Math.random() - 0.5) * 6;
+    ball.vy = -8 - Math.random() * 4;
+  }
+
+  if (
+    ball.x > hoop.x &&
+    ball.x < hoop.x + hoop.w &&
+    ball.y > hoop.y &&
+    ball.y < hoop.y + hoop.h
+  ) {
+    score++;
+    resetBall();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  ctx.fillStyle = "cyan";
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fillStyle = "orange";
+  ctx.fill();
+
+  ctx.fillStyle = "red";
+  ctx.fillRect(hoop.x, hoop.y, hoop.w, hoop.h);
+
+  ctx.fillStyle = "white";
+  ctx.font = "16px sans-serif";
+  ctx.fillText("Score: " + score, 10, 20);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
